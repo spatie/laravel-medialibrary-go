@@ -76,7 +76,7 @@ func (l *Library) Srcset(ctx context.Context, m Media, conversion string) (strin
 		entries = append(entries, u+" "+strconv.Itoa(image.Width)+"w")
 	}
 	if placeholder := m.Placeholders[conversion]; placeholder != "" && len(entries) > 0 {
-		entries = append(entries, placeholder+" 1w")
+		entries = append(entries, placeholder+" 32w")
 	}
 	return strings.Join(entries, ", "), nil
 }

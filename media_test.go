@@ -218,3 +218,17 @@ func TestFilenameSanitizerAndWidthCalculator(t *testing.T) {
 		t.Fatalf("small widths %v", got)
 	}
 }
+
+func TestSrcsetDescribesPlaceholderLikePHP(t *testing.T) {
+	client := application(t)
+	ctx := client.Context()
+	m := ml.Media{ID: 3, Disk: "public", ConversionsDisk: "public", OriginalPath: "3/photo.jpg",
+		ResponsiveImages: map[string][]ml.ResponsiveImage{"": {{Path: "3/responsive-images/photo___media_library_original_640_480.jpg", Width: 640, Height: 480}}},
+		Placeholders:     map[string]string{"": "data:image/svg+xml;base64,PHN2Zy8+"},
+	}
+	srcset, err := ml.From(ctx).Srcset(ctx, m, "")
+	noError(t, err)
+	if !strings.HasSuffix(srcset, "photo___media_library_original_640_480.jpg 640w, data:image/svg+xml;base64,PHN2Zy8+ 32w") {
+		t.Fatalf("srcset %q", srcset)
+	}
+}
