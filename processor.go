@@ -85,13 +85,7 @@ func (p *DefaultProcessor) Convert(ctx context.Context, data []byte, m Media, c 
 		return nil, info, err
 	}
 	info = ImageInfo{Width: size.Width, Height: size.Height}
-	format := strings.ToLower(strings.TrimPrefix(c.Format, "."))
-	if format == "" {
-		format = "jpg"
-		if c.KeepOriginalFormat {
-			format = strings.TrimPrefix(strings.ToLower(filepath.Ext(m.FileName)), ".")
-		}
-	}
+	format := strings.ToLower(strings.TrimPrefix(resultExtension(m, c), "."))
 	if pixels.Format(format).Err() != nil {
 		return nil, info, pixels.Err()
 	}

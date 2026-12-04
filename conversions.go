@@ -136,12 +136,8 @@ func (l *Library) PerformConversions(ctx context.Context, id int64, names []stri
 				continue
 			}
 		}
-		if c.Format == "" {
-			c.Format = "jpg"
-			if c.KeepOriginalFormat {
-				c.Format = strings.TrimPrefix(strings.ToLower(pathExtension(m.FileName)), ".")
-			}
-		}
+		extension := resultExtension(m, c)
+		c.Format = strings.ToLower(extension)
 		if c.Width < 0 || c.Height < 0 || c.Quality < 0 || c.Quality > 100 || !validName(c.Format) {
 			return fmt.Errorf("medialibrary: invalid conversion %q", c.Name)
 		}
@@ -153,7 +149,7 @@ func (l *Library) PerformConversions(ctx context.Context, id int64, names []stri
 		if err != nil {
 			return err
 		}
-		filename := l.config.FileName(m.FileName, c.Name, c.Format)
+		filename := l.config.FileName(m.FileName, c.Name, extension)
 		p, err := l.filePath(m, "conversions", filename)
 		if err != nil {
 			return err
@@ -296,6 +292,21 @@ func EmbeddedPlaceholder(ctx context.Context, jpeg []byte, size ImageInfo) (stri
 	}
 	svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d"><filter id="b"><feGaussianBlur stdDeviation="2"/></filter><image width="100%%" height="100%%" filter="url(#b)" href="data:image/jpeg;base64,%s"/></svg>`, size.Width, size.Height, base64.StdEncoding.EncodeToString(jpeg))
 	return "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(svg)), nil
+}
+
+var keptImageFormats = []string{"jpg", "jpeg", "pjpg", "png", "gif", "webp", "avif"}
+
+// resultExtension matches PHP's Conversion::getResultExtension. Only image originals keep their format and the
+// extension's case, so a kept PDF conversion is still a JPEG.
+func resultExtension(m Media, c Conversion) string {
+	extension := strings.TrimPrefix(pathExtension(m.FileName), ".")
+	if c.KeepOriginalFormat && slices.Contains(keptImageFormats, strings.ToLower(extension)) {
+		return extension
+	}
+	if c.Format != "" {
+		return c.Format
+	}
+	return "jpg"
 }
 
 func pathExtension(name string) string {

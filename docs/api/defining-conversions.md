@@ -21,7 +21,7 @@ Set a pointer to `true` to run the conversion on the queue, or `false` to run it
 
 ### `KeepOriginalFormat`
 
-Keeps the source image's format instead of converting the output to JPEG. Set `Format` to choose an encoder explicitly.
+Keeps the source image's format and extension, including its case, when the original is a JPG, JPEG, PJPG, PNG, GIF, WebP or AVIF file. This takes precedence over `Format` for those images. Other originals, such as PDFs and videos, use `Format`, or JPEG when it is empty.
 
 ### `NonOptimized`
 
