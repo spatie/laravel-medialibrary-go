@@ -118,3 +118,33 @@ func TestUpgradePreservesSnapshotMetadata(t *testing.T) {
 	m.Name = "Updated"
 	noError(t, ml.From(ctx).Save(ctx, &m))
 }
+
+func TestMetadataColumnsAcceptEmptyPHPArrays(t *testing.T) {
+	client := application(t)
+	ctx := client.Context()
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	noError(t, db.Table("media").Insert(ctx, db.Values{
+		"id": 5, "owner_type": "article", "owner_id": "12", "collection_name": "image", "order_column": 1, "revision": 1,
+		"uuid": "0b0e6a4e-7d0c-4a43-9d0b-8c1f3f4e2a10", "name": "logo", "file_name": "logo.png", "mime_type": "image/png",
+		"size": 3, "disk": "public", "conversions_disk": "public", "original_path": "5/logo.png",
+		"custom_properties": "[]", "manipulations": "[]", "generated_conversions": "[]", "responsive_images": "[]", "placeholders": "[]",
+		"created_at": now, "updated_at": now,
+	}))
+	l := ml.From(ctx)
+	m, err := l.Find(ctx, 5)
+	noError(t, err)
+	if len(m.CustomProperties) != 0 || len(m.Manipulations) != 0 || len(m.GeneratedConversions) != 0 || len(m.ResponsiveImages) != 0 || len(m.Placeholders) != 0 {
+		t.Fatalf("empty arrays were not read as empty maps: %+v", m)
+	}
+	m.SetCustomProperty("credit", "Archive")
+	noError(t, l.Save(ctx, &m))
+	m, err = l.Find(ctx, 5)
+	noError(t, err)
+	if value, ok := m.CustomProperty("credit"); !ok || value != "Archive" {
+		t.Fatalf("custom property not saved: %v %v", value, ok)
+	}
+	var mismatched ml.JSONMap[string]
+	if err := mismatched.Scan("[1]"); err == nil {
+		t.Fatal("accepted a non-empty JSON array")
+	}
+}

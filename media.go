@@ -31,7 +31,15 @@ func (m JSONMap[V]) Value() (driver.Value, error) {
 	return (db.JSON[map[string]V]{V: m}).Value()
 }
 
+// Scan also accepts an empty JSON array, which PHP's json_encode writes for an empty array.
 func (m *JSONMap[V]) Scan(src any) error {
+	if text, ok := src.([]byte); ok {
+		src = string(text)
+	}
+	if text, ok := src.(string); ok && strings.TrimSpace(text) == "[]" {
+		*m = JSONMap[V]{}
+		return nil
+	}
 	var value db.JSON[map[string]V]
 	if err := value.Scan(src); err != nil {
 		return err
