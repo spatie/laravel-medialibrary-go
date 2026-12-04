@@ -5,14 +5,40 @@ weight: 11
 
 ## Naming original and conversion files
 
-Originals keep their sanitized filename. A conversion is named `{original-base}-{conversion}.{extension}`. Interior dots in the original base are retained.
+By default, original files keep their sanitized filename, and conversions are named like this:
 
-Replace `Config.FileName func(filename, conversion, extension string) string` to customize the result. An empty conversion identifies an original upload. Return the complete filename, not a path. `DefaultFileName` is exported for partial overrides.
+```text
+{original-file-name-without-extension}-{name-of-the-conversion}.{extension}
+```
 
-Use `FileAdder.UsingFileName` to select one upload's filename, or `SanitizingFileName` to replace its sanitizer. A replacement sanitizer owns the extension policy as well as normalization. All final names must remain valid single path components.
+To customize how files are named, replace `Config.FileName` in your configuration callback. The function receives the filename, the conversion name and the conversion's extension, and returns the complete filename without a directory:
+
+```go
+medialibrary.New(func(cfg *medialibrary.Config) {
+    cfg.FileName = func(filename, conversion, extension string) string {
+        if conversion == "" {
+            return medialibrary.DefaultFileName(filename, conversion, extension)
+        }
+
+        base := strings.TrimSuffix(filename, path.Ext(filename))
+
+        return conversion + "-" + base + "." + extension
+    }
+})
+```
+
+The same function also names originals. For an original upload, `conversion` and `extension` are empty. `DefaultFileName` is exported, so you can fall back to it for the cases you don't want to change, as shown above. It only strips the final extension, so `archive.tar.gz` gets an `archive.tar-thumb.jpg` conversion.
+
+To pick the filename of a single upload, use `UsingFileName` when adding the file. To replace the sanitizer for one upload, use `SanitizingFileName`. A replacement sanitizer is also responsible for blocking dangerous extensions. Whatever you return, the final name must be a single path component, otherwise adding the file returns `ErrFileName`.
 
 ## Naming responsive image files
 
-Responsive variants use `{base}___{conversion}_{width}_{height}.jpg`. Set `Config.ResponsiveFileName func(string) string` to customize the base. Dimensions and conversion names stay in the suffix. The default base removes only the final extension.
+By default, responsive images are named in this format:
 
-Changing a strategy affects newly generated files. It does not rename an existing original. Use `Rename` for that, and run cleanup for old untracked outputs only after checking the selected dedicated prefix.
+```text
+{original-file-name-without-extension}___{name-of-the-conversion}_{width}_{height}.jpg
+```
+
+Set `Config.ResponsiveFileName func(string) string` to change the prefix before `___`. The rest of the filename is fixed because the conversion name and dimensions are part of it.
+
+Changing a naming function only affects files generated afterwards. It does not rename existing originals. Use `Rename` for that, and remove old conversion files with the orphan scan described in [cleaning up media](cleaning-up-media.md).
