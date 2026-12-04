@@ -42,6 +42,6 @@ Save your model first, then pass its pointer. Unlike PHP's model observer, the G
 
 By default, filenames containing executable extensions such as `.php`, `.phtml`, `.phar` and `.htaccess` are rejected, including interior segments such as `shell.php.jpg`. Matching is case-insensitive.
 
-Set `Config.AllowedExtensions` for a final-extension allowlist. Collection `AcceptsMIMETypes` and `AcceptsFile` apply after content sniffing. These checks do not replace request validation, antivirus scanning or application authorization.
+Set `Config.AllowedExtensions` for a final-extension allowlist. Collection `AcceptsMIMETypes` and `AcceptsFile` apply after content sniffing. The detected MIME type is stored without parameters such as `charset`, as PHP stores it, so text files are `text/plain`. These checks do not replace request validation, antivirus scanning or application authorization.
 
 `ErrTooLarge`, `ErrFileName` and `ErrRejected` support `errors.Is`.

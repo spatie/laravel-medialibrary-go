@@ -66,7 +66,7 @@ func TestIngestionPersistenceOrderingAndDeletion(t *testing.T) {
 	owner := ml.Owner{Type: "article", ID: "uuid-owner"}
 	items, err := library.GetMedia(ctx, owner, "downloads")
 	noError(t, err)
-	if len(items) != 1 || items[0].Size != 9 || items[0].MIMEType != "text/plain; charset=utf-8" {
+	if len(items) != 1 || items[0].Size != 9 || items[0].MIMEType != "text/plain" {
 		t.Fatalf("unexpected media: %+v", items)
 	}
 	first := items[0]
@@ -123,7 +123,7 @@ func TestValidationBoundariesAndCollectionRetention(t *testing.T) {
 	client := application(t, func(c *ml.Config) {
 		c.MaxFileSize = 5
 		c.AllowedExtensions = []string{".TXT"}
-		c.Profiles["article"] = ml.StaticProfile{MediaCollections: []ml.Collection{{Name: "files", OnlyKeepLatest: 1, AcceptsMIMETypes: []string{"text/plain; charset=utf-8"}}}}
+		c.Profiles["article"] = ml.StaticProfile{MediaCollections: []ml.Collection{{Name: "files", OnlyKeepLatest: 1, AcceptsMIMETypes: []string{"text/plain"}}}}
 	})
 	ctx := client.Context()
 	l := ml.From(ctx)

@@ -168,9 +168,10 @@ func (a *FileAdder) ToMediaCollection(ctx context.Context, collection string, di
 	if err := ctx.Err(); err != nil {
 		return Media{}, err
 	}
+	mimeType, _, _ := strings.Cut(http.DetectContentType(data), ";")
 	m := Media{UUID: str.UUID7(), OwnerType: a.owner.Type, OwnerID: a.owner.ID, CollectionName: collection, FileName: filename, Name: a.name,
 		Connection: l.connection,
-		MIMEType:   http.DetectContentType(data), Size: int64(len(data)), CustomProperties: a.properties,
+		MIMEType:   mimeType, Size: int64(len(data)), CustomProperties: a.properties,
 		Manipulations:        a.manipulations,
 		GeneratedConversions: map[string]string{}, ResponsiveImages: map[string][]ResponsiveImage{}, Placeholders: map[string]string{}}
 	if m.Name == "" {
