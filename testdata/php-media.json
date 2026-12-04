@@ -1,0 +1,110 @@
+{
+	"rows": [
+		{
+			"id": 1,
+			"model_type": "App\\Models\\Gallery",
+			"model_id": 1,
+			"uuid": "17bc9908-e1fc-4b99-93d1-aa8b55571457",
+			"collection_name": "image",
+			"name": "logo",
+			"file_name": "logo.png",
+			"mime_type": "image/png",
+			"disk": "galleries",
+			"conversions_disk": "galleries",
+			"size": 762,
+			"manipulations": "[]",
+			"custom_properties": "[]",
+			"generated_conversions": "{\"thumb\":true}",
+			"responsive_images": "[]",
+			"order_column": 1,
+			"created_at": "2026-12-04 08:34:38",
+			"updated_at": "2026-12-04 08:34:38"
+		},
+		{
+			"id": 2,
+			"model_type": "App\\Models\\Gallery",
+			"model_id": 2,
+			"uuid": "67186d68-12c7-417e-a3f2-13070724f588",
+			"collection_name": "photos",
+			"name": "Harbour View",
+			"file_name": "Harbour-View.JPG",
+			"mime_type": "image/jpeg",
+			"disk": "galleries",
+			"conversions_disk": "galleries",
+			"size": 23491,
+			"manipulations": "{\"banner\":{\"flip\":{\"flip\":\"horizontal\"},\"blur\":{\"blur\":3}},\"*\":{\"orientation\":{\"orientation\":90}}}",
+			"custom_properties": "{\"credit\":{\"name\":\"Archive\",\"year\":2024},\"tags\":[\"coast\",\"night\"],\"featured\":true}",
+			"generated_conversions": "{\"thumb\":true,\"banner\":false}",
+			"responsive_images": "{\"media_library_original\":{\"urls\":[\"Harbour-View___media_library_original_1600_900.JPG\",\"Harbour-View___media_library_original_1338_753.JPG\",\"Harbour-View___media_library_original_1120_630.JPG\"],\"base64svg\":\"data:image\\/svg+xml;base64,PCFET0NUWVBFIHN2ZyBQVUJMSUMgIi0vL1czQy8vRFREIFNWRyAxLjEvL0VOIiAiaHR0cDovL3d3dy53My5vcmcvR3JhcGhpY3MvU1ZHLzEuMS9EVEQvc3ZnMTEuZHRkIj4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHhtbDpzcGFjZT0icHJlc2VydmUiIHg9IjAiCiB5PSIwIiB2aWV3Qm94PSIwIDAgMTYwMCA5MDAiPgoJPGltYWdlIHdpZHRoPSIxNjAwIiBoZWlnaHQ9IjkwMCIgeGxpbms6aHJlZj0iZGF0YTppbWFnZS9qcGVnO2Jhc2U2NCwvOWovNEFBUVNrWkpSZ0FCQVFFQVlBQmdBQUQvL2dBK1ExSkZRVlJQVWpvZ1oyUXRhbkJsWnlCMk1TNHdJQ2gxYzJsdVp5QkpTa2NnU2xCRlJ5QjJOaklwTENCa1pXWmhkV3gwSUhGMVlXeHBkSGtLLzlzQVF3QUlCZ1lIQmdVSUJ3Y0hDUWtJQ2d3VURRd0xDd3daRWhNUEZCMGFIeDRkR2h3Y0lDUXVKeUFpTENNY0hDZzNLU3d3TVRRME5COG5PVDA0TWp3dU16UXkvOXNBUXdFSkNRa01Dd3dZRFEwWU1pRWNJVEl5TWpJeU1qSXlNakl5TWpJeU1qSXlNakl5TWpJeU1qSXlNakl5TWpJeU1qSXlNakl5TWpJeU1qSXlNakl5TWpJeS84QUFFUWdBRWdBZ0F3RWlBQUlSQVFNUkFmL0VBQjhBQUFFRkFRRUJBUUVCQUFBQUFBQUFBQUFCQWdNRUJRWUhDQWtLQy8vRUFMVVFBQUlCQXdNQ0JBTUZCUVFFQUFBQmZRRUNBd0FFRVFVU0lURkJCaE5SWVFjaWNSUXlnWkdoQ0NOQ3NjRVZVdEh3SkROaWNvSUpDaFlYR0JrYUpTWW5LQ2txTkRVMk56ZzVPa05FUlVaSFNFbEtVMVJWVmxkWVdWcGpaR1ZtWjJocGFuTjBkWFozZUhsNmc0U0Zob2VJaVlxU2s1U1ZscGVZbVpxaW82U2xwcWVvcWFxeXM3UzF0cmU0dWJyQ3c4VEZ4c2ZJeWNyUzA5VFYxdGZZMmRyaDR1UGs1ZWJuNk9ucThmTHo5UFgyOS9qNSt2L0VBQjhCQUFNQkFRRUJBUUVCQVFFQUFBQUFBQUFCQWdNRUJRWUhDQWtLQy8vRUFMVVJBQUlCQWdRRUF3UUhCUVFFQUFFQ2R3QUJBZ01SQkFVaE1RWVNRVkVIWVhFVElqS0JDQlJDa2FHeHdRa2pNMUx3RldKeTBRb1dKRFRoSmZFWEdCa2FKaWNvS1NvMU5qYzRPVHBEUkVWR1IwaEpTbE5VVlZaWFdGbGFZMlJsWm1kb2FXcHpkSFYyZDNoNWVvS0RoSVdHaDRpSmlwS1RsSldXbDVpWm1xS2pwS1dtcDZpcHFyS3p0TFcydDdpNXVzTER4TVhHeDhqSnl0TFQxTlhXMTlqWjJ1TGo1T1htNStqcDZ2THo5UFgyOS9qNSt2L2FBQXdEQVFBQ0VRTVJBRDhBcDBVVVY4bWZhaFJSUlFBVVVVVUFGRkZGQUgvLzJRPT0iPgoJPC9pbWFnZT4KPC9zdmc+\"}}",
+			"order_column": 1,
+			"created_at": "2026-12-04 08:34:38",
+			"updated_at": "2026-12-04 08:34:38"
+		},
+		{
+			"id": 3,
+			"model_type": "App\\Models\\Gallery",
+			"model_id": 3,
+			"uuid": "1b34ee53-ff99-4133-a2c2-b2b85c2e652c",
+			"collection_name": "photos",
+			"name": "media-libraryjkr9on91b2tu2llDJNE",
+			"file_name": "notes.txt",
+			"mime_type": "text/plain",
+			"disk": "galleries",
+			"conversions_disk": "galleries",
+			"size": 15,
+			"manipulations": "[]",
+			"custom_properties": "[]",
+			"generated_conversions": "[]",
+			"responsive_images": "[]",
+			"order_column": 1,
+			"created_at": "2026-12-04 08:34:38",
+			"updated_at": "2026-12-04 08:34:38"
+		},
+		{
+			"id": 4,
+			"model_type": "App\\Models\\Brand",
+			"model_id": 12,
+			"uuid": "5d0c8f5e-3b7a-4f8e-9a51-2f6d4c1b7e90",
+			"collection_name": "image",
+			"name": "brand-logo",
+			"file_name": "brand-logo.png",
+			"mime_type": "image/png",
+			"disk": "brands",
+			"conversions_disk": "brands",
+			"size": 48211,
+			"manipulations": "[]",
+			"custom_properties": "[]",
+			"generated_conversions": "{\"thumb\": true}",
+			"responsive_images": "[]",
+			"order_column": 1,
+			"created_at": "2026-11-20 10:15:00",
+			"updated_at": "2026-11-20 10:15:01"
+		}
+	],
+	"php": {
+		"1": {
+			"original": "1/logo.png",
+			"thumb": "1/conversions/logo-thumb.png",
+			"responsive": []
+		},
+		"2": {
+			"original": "2/Harbour-View.JPG",
+			"thumb": "2/conversions/Harbour-View-thumb.JPG",
+			"responsive": [
+				"Harbour-View___media_library_original_1600_900.JPG",
+				"Harbour-View___media_library_original_1338_753.JPG",
+				"Harbour-View___media_library_original_1120_630.JPG"
+			]
+		},
+		"3": {
+			"original": "3/notes.txt",
+			"thumb": "",
+			"responsive": []
+		},
+		"4": {
+			"original": "4/brand-logo.png",
+			"thumb": "4/conversions/brand-logo-thumb.png",
+			"responsive": []
+		}
+	}
+}

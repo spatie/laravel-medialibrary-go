@@ -17,4 +17,21 @@ The first Go release is `v0.1.0`. Later releases advance the patch version only,
 
 ## Coming from PHP
 
-Existing PHP media tables are not read automatically. Plan a separate data and storage migration. The usage chapters explain the Go APIs and any differences from PHP where they apply.
+Existing PHP media tables are not migrated automatically. A Go application that shares its database and disks with a PHP application can read and write the PHP `media` table directly through `PHPStore`:
+
+```go
+func sharePHPMedia(cfg *medialibrary.Config) {
+    cfg.Store = medialibrary.NewPHPStore("media")
+    cfg.Migrations = nil
+}
+```
+
+The PHP application keeps owning the table, so the package migrations are not registered. Rows written by either application can be read and changed by the other:
+
+- `model_type` and `model_id` hold the owner. Give owner models a `MorphName` method returning PHP's morph name, such as `App\Models\Article` or a morph map alias, and register profiles under that name.
+- PHP stores only whether a conversion was generated. Both applications derive its file from the conversion definition, so mirror the PHP conversions in the profile, including `Collections`, `Format` and `KeepOriginalFormat`. An unknown conversion is assumed to be a JPEG, like PHP's default.
+- Paths follow PHP's default path generator, `{prefix}/{id}/`, `conversions/` and `responsive-images/`. `OnConnection` does not add a `connections` directory for these rows. Disks whose PHP configuration has a `root` need the same root in Go, for example through a custom `PathGenerator`.
+- Responsive images and their placeholder use PHP's `media_library_original` format. Manipulations are stored with spatie/image's argument names. Operations without a Go equivalent are kept and fail when a conversion runs in Go.
+- PHP has no revision column. `Revision` is a fingerprint of the stored row, so a stale save from either side still fails with `ErrConflict`. Saves write only the columns that changed and keep PHP's JSON for the rest.
+
+The owner's `morph_many` relationship reads `owner_type` and `owner_id`, so load PHP media through `GetMedia` and the other library methods instead.

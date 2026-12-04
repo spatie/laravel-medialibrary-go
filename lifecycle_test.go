@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -306,6 +307,46 @@ func TestNamedConnectionRetainsTransactionAndWorkerIsolation(t *testing.T) {
 		noError(t, err)
 		if string(contents) != tc.want {
 			t.Fatalf("connection leaked: got %q, want %q", contents, tc.want)
+		}
+	}
+}
+
+type formatProcessor struct{}
+
+func (formatProcessor) Supports(ml.Media) bool { return true }
+func (formatProcessor) Convert(_ context.Context, _ []byte, _ ml.Media, c ml.Conversion) ([]byte, ml.ImageInfo, error) {
+	return []byte(c.Format), ml.ImageInfo{Width: 1, Height: 1}, nil
+}
+
+func TestKeptOriginalFormatMatchesPHPResultExtension(t *testing.T) {
+	queued := false
+	client := application(t, func(c *ml.Config) {
+		c.Processor = formatProcessor{}
+		c.Profiles["article"] = ml.StaticProfile{MediaConversions: []ml.Conversion{
+			{Name: "kept", KeepOriginalFormat: true, Queued: &queued},
+			{Name: "preferred", KeepOriginalFormat: true, Format: "webp", Queued: &queued},
+		}}
+	})
+	ctx := client.Context()
+	l := ml.From(ctx)
+	owner := ml.Owner{Type: "article", ID: "formats"}
+	for _, tc := range []struct{ file, kept, preferred, format string }{
+		{"Photo.PNG", "Photo-kept.PNG", "Photo-preferred.PNG", "png"},
+		{"scan.pdf", "scan-kept.jpg", "scan-preferred.webp", "jpg"},
+		{"notes", "notes-kept.jpg", "notes-preferred.webp", "jpg"},
+	} {
+		m, err := l.AddMediaFromString(owner, "input").UsingFileName(tc.file).ToMediaCollection(ctx, "files")
+		noError(t, err)
+		if got := path.Base(m.GeneratedConversions["kept"]); got != tc.kept {
+			t.Fatalf("%s: kept conversion named %q, want %q", tc.file, got, tc.kept)
+		}
+		if got := path.Base(m.GeneratedConversions["preferred"]); got != tc.preferred {
+			t.Fatalf("%s: preferred conversion named %q, want %q", tc.file, got, tc.preferred)
+		}
+		data, err := storage.Use(m.ConversionsDisk).Get(ctx, m.GeneratedConversions["kept"])
+		noError(t, err)
+		if string(data) != tc.format {
+			t.Fatalf("%s: processor encoded %q, want %q", tc.file, data, tc.format)
 		}
 	}
 }
