@@ -13,6 +13,6 @@ Use `FileAdder.UsingFileName` to select one upload's filename, or `SanitizingFil
 
 ## Naming responsive image files
 
-Responsive variants use `{base}___{conversion}_{width}_{height}.jpg`. Set `Config.ResponsiveFileName func(string) string` to customize the base. Dimensions and conversion names stay in the suffix. The default base removes only the final extension.
+Responsive variants use `{base}___{conversion}_{width}_{height}.{extension}`, the same names as PHP. Variants of the original use `media_library_original` as the conversion name. The extension is that of the image the variants are made from, or `jpg` when it is not a JPEG, PNG, GIF, WebP or AVIF image. Set `Config.ResponsiveFileName func(string) string` to customize the base. Dimensions and conversion names stay in the suffix. The default base removes only the final extension.
 
 Changing a strategy affects newly generated files. It does not rename an existing original. Use `Rename` for that, and run cleanup for old untracked outputs only after checking the selected dedicated prefix.

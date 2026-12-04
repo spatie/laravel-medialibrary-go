@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -236,17 +237,24 @@ func (l *Library) GenerateResponsive(ctx context.Context, id int64, conversion s
 		return err
 	}
 	widths := l.config.Widths(int64(len(data)), info.Width, info.Height)
+	extension := responsiveExtension(p)
+	generatedFor := conversion
+	if generatedFor == "" {
+		generatedFor = "media_library_original"
+	}
+	variant := c
+	variant.Format = strings.ToLower(extension)
 	var images []ResponsiveImage
 	for _, width := range widths {
 		if width < 1 || width > info.Width {
 			return fmt.Errorf("medialibrary: responsive width must be within the original image")
 		}
-		c.Width = width
-		output, dimensions, err := l.config.Processor.Convert(ctx, data, source, c)
+		variant.Width = width
+		output, dimensions, err := l.config.Processor.Convert(ctx, data, source, variant)
 		if err != nil {
 			return err
 		}
-		filename := l.config.ResponsiveFileName(m.FileName) + "___" + conversion + "_" + strconv.Itoa(dimensions.Width) + "_" + strconv.Itoa(dimensions.Height) + ".jpg"
+		filename := l.config.ResponsiveFileName(m.FileName) + "___" + generatedFor + "_" + strconv.Itoa(dimensions.Width) + "_" + strconv.Itoa(dimensions.Height) + "." + extension
 		p, err := l.filePath(m, "responsive-images", filename)
 		if err != nil {
 			return err
@@ -287,6 +295,16 @@ func (l *Library) GenerateResponsive(ctx context.Context, id int64, conversion s
 		return err
 	}
 	return event.Dispatch(ctx, ResponsiveImagesGenerated{m, conversion})
+}
+
+// responsiveExtension keeps the format of the image the variants are made from, as PHP does.
+// Sources that are not JPEG, PNG, GIF, WebP or AVIF images produce JPEG variants.
+func responsiveExtension(source string) string {
+	extension := strings.TrimPrefix(pathExtension(path.Base(source)), ".")
+	if slices.Contains([]string{"jpg", "jpeg", "pjpg", "png", "gif", "webp", "avif"}, strings.ToLower(extension)) {
+		return extension
+	}
+	return "jpg"
 }
 
 // EmbeddedPlaceholder wraps a tiny JPEG in a blurred SVG data URI without additional files.

@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path"
 	"strings"
 	"testing"
 
@@ -183,10 +184,13 @@ func TestRealConversionsAndResponsiveImagesThroughDatabaseWorker(t *testing.T) {
 	if len(variants) != 2 || variants[0].Width != 40 || variants[1].Width != 20 || variants[1].Height != 10 || m.Placeholders["thumb"] == "" {
 		t.Fatalf("responsive output %+v, placeholders %v", variants, m.Placeholders)
 	}
+	if !strings.HasSuffix(variants[1].Path, "/responsive-images/source___thumb_20_10.png") {
+		t.Fatalf("responsive variant of a PNG conversion named %q", variants[1].Path)
+	}
 	for _, variant := range variants {
 		data, err := storage.Use(m.ConversionsDisk).Get(ctx, variant.Path)
 		noError(t, err)
-		pixels, err := jpeg.Decode(bytes.NewReader(data))
+		pixels, err := png.Decode(bytes.NewReader(data))
 		noError(t, err)
 		r, _, b, _ := pixels.At(0, 0).RGBA()
 		if b < 60000 || r > 1000 {
@@ -215,5 +219,42 @@ func TestRealConversionsAndResponsiveImagesThroughDatabaseWorker(t *testing.T) {
 	client.Command("queue:work database --stop-when-empty").AssertSuccessful()
 	if exists, err := storage.Use(m.ConversionsDisk).Exists(ctx, m.GeneratedConversions["thumb"]); err != nil || !exists {
 		t.Fatalf("only-missing did not recreate deleted conversion: %v %v", exists, err)
+	}
+}
+
+type variantProcessor struct{}
+
+func (variantProcessor) Supports(ml.Media) bool { return true }
+func (variantProcessor) Convert(_ context.Context, _ []byte, _ ml.Media, c ml.Conversion) ([]byte, ml.ImageInfo, error) {
+	if c.Width == 0 {
+		return nil, ml.ImageInfo{Width: 120, Height: 60}, nil
+	}
+	return []byte(c.Format), ml.ImageInfo{Width: c.Width, Height: c.Width / 2}, nil
+}
+
+func TestResponsiveVariantsUsePHPNamesAndSourceFormat(t *testing.T) {
+	client := application(t, func(c *ml.Config) {
+		c.Processor = variantProcessor{}
+		c.Placeholder = nil
+		c.Widths = func(int64, int, int) []int { return []int{120, 60} }
+	})
+	ctx := client.Context()
+	l := ml.From(ctx)
+	owner := ml.Owner{Type: "article", ID: "responsive"}
+	for _, tc := range []struct{ file, variant, format string }{
+		{"Photo.PNG", "Photo___media_library_original_60_30.PNG", "png"},
+		{"scan.pdf", "scan___media_library_original_60_30.jpg", "jpg"},
+	} {
+		m, err := l.AddMediaFromString(owner, "input").UsingFileName(tc.file).WithResponsiveImages().ToMediaCollection(ctx, "files")
+		noError(t, err)
+		variants := m.ResponsiveImages[""]
+		if len(variants) != 2 || path.Base(variants[1].Path) != tc.variant || variants[1].Width != 60 || variants[1].Height != 30 {
+			t.Fatalf("%s: responsive variants %+v, want %s", tc.file, variants, tc.variant)
+		}
+		data, err := storage.Use(m.ConversionsDisk).Get(ctx, variants[1].Path)
+		noError(t, err)
+		if string(data) != tc.format {
+			t.Fatalf("%s: variant encoded as %q, want %q", tc.file, data, tc.format)
+		}
 	}
 }
