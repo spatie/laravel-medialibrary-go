@@ -5,6 +5,14 @@ weight: 5
 
 The first Go release is `v0.1.0`. Later releases advance the patch version only, including deliberate breaking changes. Read the changelog and matching repository docs before upgrading.
 
+## Upgrading from v0.1.2 to v0.1.3
+
+No database migration is needed for applications using the native Go store.
+
+- `NewPHPStore("media")` opts into sharing PHP's media table. Disable the package migrations and mirror the PHP storage and conversion configuration as described below. The default store still uses Go's schema.
+- `Rename` now moves generated conversions and responsive images along with the original, including files on a separate conversions disk. Reloaded paths and URLs point at the renamed files. Missing derivatives do not prevent renaming, matching PHP's conversion behavior.
+- Regenerating responsive images now removes previously tracked variants that the new set replaces, after the metadata commits. Reused paths and unrelated files remain intact. This also handles rows renamed by PHP, whose responsive files can still have their old base names. Files that were already untracked before this upgrade need a separate orphan scan with a dedicated `Prefix`.
+
 ## Upgrading from v0.1.1 to v0.1.2
 
 No database migration is needed for this release.
@@ -27,4 +35,25 @@ No database migration is needed for this release.
 
 ## Coming from PHP
 
-Existing PHP media tables are not read automatically. Plan a separate data and storage migration. The usage chapters explain the Go APIs and any differences from PHP where they apply.
+Existing PHP media tables are not migrated automatically. A Go application that shares its database and disks with a PHP application can read and write the PHP `media` table directly through `PHPStore`:
+
+```go
+func sharePHPMedia(cfg *medialibrary.Config) {
+    cfg.Store = medialibrary.NewPHPStore("media")
+    cfg.Migrations = nil
+}
+```
+
+The PHP application keeps owning the table, so the package migrations are not registered. Rows written by either application can be read and changed by the other:
+
+- `model_type` and `model_id` hold the owner. Give owner models a `MorphName` method returning PHP's morph name, such as `App\Models\Article` or a morph map alias, and register profiles under that name.
+- PHP stores only whether a conversion was generated. Both applications derive its file from the conversion definition, so mirror the PHP conversions in the profile, including `Collections`, `Format` and `KeepOriginalFormat`. An unknown conversion is assumed to be a JPEG, like PHP's default.
+- Paths follow PHP's default path generator, `{prefix}/{id}/`, `conversions/` and `responsive-images/`. `OnConnection` does not add a `connections` directory for these rows. Disks whose PHP configuration has a `root` need the same root in Go, for example through a custom `PathGenerator`.
+- Responsive images and their placeholder use PHP's `media_library_original` format. Manipulations are stored with spatie/image's argument names. Operations without a Go equivalent are kept and fail when a conversion runs in Go.
+- PHP has no revision column. `Revision` is a fingerprint of the stored row, so Go rejects stale saves with `ErrConflict`, including after PHP changes the row. This does not add conflict detection to PHP's own saves. Saves write only the columns that changed and keep PHP's JSON for the rest.
+
+The owner's `morph_many` relationship reads `owner_type` and `owner_id`, so load PHP media through `GetMedia` and the other library methods instead.
+
+PHP leaves responsive filenames unchanged when renaming media. Go moves the responsive files and updates their stored URLs too. Both applications read those URLs from the row, so Go can also read and regenerate responsive images left under old names by PHP.
+
+MySQL's JSON columns can reorder manipulation keys. Avoid relying on the order of several manipulations stored in one PHP JSON object on MySQL.

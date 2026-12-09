@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -129,6 +130,88 @@ func TestFallbacksCopyMoveRenameAndArchive(t *testing.T) {
 	noError(t, err)
 	if string(neighbor) != "neighbor" {
 		t.Fatalf("unrelated shared-directory file removed: %q", neighbor)
+	}
+}
+
+func TestRenameMovesConversionsAndResponsiveImages(t *testing.T) {
+	client := application(t, func(c *ml.Config) {
+		c.Processor = conversionProcessor{}
+		c.Profiles["article"] = ownerProfile{}
+	})
+	ctx := client.Context()
+	l := ml.From(ctx)
+	owner := ml.Owner{Type: "article", ID: "with-responsive"}
+	m, err := l.AddMediaFromString(owner, "input").UsingFileName("photo.png").ToMediaCollection(ctx, "files")
+	noError(t, err)
+	noError(t, l.GenerateResponsive(ctx, m.ID, "thumb"))
+	m, err = l.Find(ctx, m.ID)
+	noError(t, err)
+	type file struct{ disk, path string }
+	files := func(m ml.Media) []file {
+		list := []file{{m.Disk, m.OriginalPath}, {m.ConversionsDisk, m.GeneratedConversions["thumb"]}}
+		for _, name := range []string{"", "thumb"} {
+			for _, image := range m.ResponsiveImages[name] {
+				list = append(list, file{m.ConversionsDisk, image.Path})
+			}
+		}
+		return list
+	}
+	old := files(m)
+	if len(old) != 4 {
+		t.Fatalf("expected an original, a conversion and two responsive images, got %+v", old)
+	}
+	contents := map[file]string{}
+	for _, f := range old {
+		data, err := storage.Use(f.disk).Get(ctx, f.path)
+		noError(t, err)
+		contents[f] = string(data)
+	}
+	other, err := l.AddMediaFromString(owner, "other").UsingFileName("other.png").ToMediaCollection(ctx, "files")
+	noError(t, err)
+	taken := path.Dir(other.GeneratedConversions["thumb"]) + "/taken-thumb.png"
+	noError(t, storage.Use(other.ConversionsDisk).Put(ctx, taken, []byte("neighbor")))
+	if _, err := l.Rename(ctx, other.ID, "taken.png"); err == nil {
+		t.Fatal("rename overwrote an existing conversion")
+	}
+	unchanged, err := l.Find(ctx, other.ID)
+	noError(t, err)
+	if unchanged.FileName != "other.png" {
+		t.Fatalf("failed rename changed the record %+v", unchanged)
+	}
+	for _, f := range files(unchanged) {
+		if exists, err := storage.Use(f.disk).Exists(ctx, f.path); err != nil || !exists {
+			t.Fatalf("failed rename moved %s: %v", f.path, err)
+		}
+	}
+	if exists, err := storage.Use(other.Disk).Exists(ctx, path.Dir(other.OriginalPath)+"/taken.png"); err != nil || exists {
+		t.Fatalf("failed rename left a copy of the original: %v %v", exists, err)
+	}
+	renamed, err := l.Rename(ctx, m.ID, "renamed.png")
+	noError(t, err)
+	found, err := l.Find(ctx, m.ID)
+	noError(t, err)
+	if !reflect.DeepEqual(files(found), files(renamed)) {
+		t.Fatalf("stored paths %+v differ from returned %+v", files(found), files(renamed))
+	}
+	wantNames := []string{"renamed.png", "renamed-thumb.png", "renamed___media_library_original_96_32.png", "renamed___thumb_96_32.png"}
+	for i, f := range files(found) {
+		if path.Base(f.path) != wantNames[i] {
+			t.Fatalf("file %d renamed to %q, want %q", i, path.Base(f.path), wantNames[i])
+		}
+		data, err := storage.Use(f.disk).Get(ctx, f.path)
+		noError(t, err)
+		if string(data) != contents[old[i]] {
+			t.Fatalf("%s holds %q, want %q", f.path, data, contents[old[i]])
+		}
+		if exists, err := storage.Use(old[i].disk).Exists(ctx, old[i].path); err != nil || exists {
+			t.Fatalf("old file %s survived the rename: %v", old[i].path, err)
+		}
+	}
+	noError(t, l.Delete(ctx, m.ID))
+	for _, f := range files(found) {
+		if exists, err := storage.Use(f.disk).Exists(ctx, f.path); err != nil || exists {
+			t.Fatalf("delete after rename left %s: %v", f.path, err)
+		}
 	}
 }
 

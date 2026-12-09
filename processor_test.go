@@ -233,10 +233,11 @@ func (variantProcessor) Convert(_ context.Context, _ []byte, _ ml.Media, c ml.Co
 }
 
 func TestResponsiveVariantsUsePHPNamesAndSourceFormat(t *testing.T) {
+	widths := []int{120, 60}
 	client := application(t, func(c *ml.Config) {
 		c.Processor = variantProcessor{}
 		c.Placeholder = nil
-		c.Widths = func(int64, int, int) []int { return []int{120, 60} }
+		c.Widths = func(int64, int, int) []int { return widths }
 	})
 	ctx := client.Context()
 	l := ml.From(ctx)
@@ -245,6 +246,7 @@ func TestResponsiveVariantsUsePHPNamesAndSourceFormat(t *testing.T) {
 		{"Photo.PNG", "Photo___media_library_original_60_30.PNG", "png"},
 		{"scan.pdf", "scan___media_library_original_60_30.jpg", "jpg"},
 	} {
+		widths = []int{120, 60}
 		m, err := l.AddMediaFromString(owner, "input").UsingFileName(tc.file).WithResponsiveImages().ToMediaCollection(ctx, "files")
 		noError(t, err)
 		variants := m.ResponsiveImages[""]
@@ -255,6 +257,16 @@ func TestResponsiveVariantsUsePHPNamesAndSourceFormat(t *testing.T) {
 		noError(t, err)
 		if string(data) != tc.format {
 			t.Fatalf("%s: variant encoded as %q, want %q", tc.file, data, tc.format)
+		}
+		widths = []int{60}
+		noError(t, l.GenerateResponsive(ctx, m.ID, ""))
+		if exists, err := storage.Use(m.ConversionsDisk).Exists(ctx, variants[0].Path); err != nil || exists {
+			t.Fatalf("regeneration retained obsolete width: %v %v", exists, err)
+		}
+		data, err = storage.Use(m.ConversionsDisk).Get(ctx, variants[1].Path)
+		noError(t, err)
+		if string(data) != tc.format {
+			t.Fatalf("regeneration removed a reused path: %q", data)
 		}
 	}
 }

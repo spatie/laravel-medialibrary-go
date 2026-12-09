@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"net/http"
 	"path"
@@ -12,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/storage"
 )
@@ -181,6 +184,18 @@ func (l *Library) PerformConversions(ctx context.Context, id int64, names []stri
 	return nil
 }
 
+// conversionPath is where PerformConversions stores the named conversion of m.
+func (l *Library) conversionPath(m Media, name string) (string, error) {
+	c := Conversion{Name: name}
+	for _, candidate := range l.conversions(m) {
+		if candidate.Name == name && candidate.applies(m.CollectionName) {
+			c = candidate
+			break
+		}
+	}
+	return l.filePath(m, "conversions", l.config.FileName(m.FileName, name, resultExtension(m, c)))
+}
+
 // FileSizeOptimizedWidths predicts sizes in 30 percent steps, matching the PHP calculator.
 func FileSizeOptimizedWidths(size int64, width, height int) []int {
 	if width < 1 || height < 1 {
@@ -279,6 +294,7 @@ func (l *Library) GenerateResponsive(ctx context.Context, id int64, conversion s
 	if m.ResponsiveImages == nil {
 		m.ResponsiveImages = map[string][]ResponsiveImage{}
 	}
+	previous := m.ResponsiveImages[conversion]
 	m.ResponsiveImages[conversion] = images
 	if m.Placeholders == nil {
 		m.Placeholders = map[string]string{}
@@ -288,6 +304,20 @@ func (l *Library) GenerateResponsive(ctx context.Context, id int64, conversion s
 		m.Placeholders[conversion] = placeholder
 	}
 	if err := l.config.Store.Save(ctx, &m); err != nil {
+		return err
+	}
+	if err := db.AfterCommit(ctx, func(ctx context.Context) error {
+		var errs []error
+		for _, old := range previous {
+			if slices.ContainsFunc(images, func(image ResponsiveImage) bool { return image.Path == old.Path }) {
+				continue
+			}
+			if err := storage.Use(m.ConversionsDisk).Delete(ctx, old.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				errs = append(errs, err)
+			}
+		}
+		return errors.Join(errs...)
+	}); err != nil {
 		return err
 	}
 	return event.Dispatch(ctx, ResponsiveImagesGenerated{m, conversion})

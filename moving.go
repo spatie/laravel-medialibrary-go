@@ -4,6 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+	"slices"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/storage"
@@ -34,7 +39,9 @@ func (l *Library) Move(ctx context.Context, id int64, owner Owner, collection, d
 	return m, nil
 }
 
-// Rename changes the original's filename without discarding generated conversions.
+// Rename changes the filename and moves the original, every generated conversion and every responsive image
+// to the names derived from the new filename, as PHP does when file_name changes. Conversions and responsive
+// images whose files are missing are skipped, like PHP skips conversions that were not generated yet.
 func (l *Library) Rename(ctx context.Context, id int64, filename string) (Media, error) {
 	ctx = l.context(ctx)
 	m, err := l.Find(ctx, id)
@@ -48,32 +55,103 @@ func (l *Library) Rename(ctx context.Context, id int64, filename string) (Media,
 	if filename == m.FileName {
 		return m, nil
 	}
-	old := m.OriginalPath
-	m.FileName = filename
-	m.OriginalPath, err = l.filePath(m, "", filename)
+	renamed, moves, err := l.renamedFiles(ctx, m, filename)
 	if err != nil {
 		return Media{}, err
 	}
-	if m.OriginalPath == old {
-		return Media{}, fmt.Errorf("medialibrary: renamed file must have a distinct storage path")
+	for _, move := range moves {
+		if exists, err := storage.Use(move.disk).Exists(ctx, move.to); err != nil {
+			return Media{}, err
+		} else if exists {
+			return Media{}, fmt.Errorf("medialibrary: rename destination %s already exists", move.to)
+		}
 	}
-	if exists, err := storage.Use(m.Disk).Exists(ctx, m.OriginalPath); err != nil {
-		return Media{}, err
-	} else if exists {
-		return Media{}, fmt.Errorf("medialibrary: rename destination already exists")
-	}
-	source, err := storage.Use(m.Disk).ReadStream(ctx, old)
-	if err != nil {
-		return Media{}, err
-	}
-	writeErr := storage.Use(m.Disk).WriteStream(ctx, m.OriginalPath, source)
-	closeErr := source.Close()
-	if err := errors.Join(writeErr, closeErr); err != nil {
+	var copied []fileMove
+	undo := func(err error) (Media, error) {
+		cleanup := context.WithoutCancel(ctx)
+		for _, move := range copied {
+			err = errors.Join(err, storage.Use(move.disk).Delete(cleanup, move.to))
+		}
 		return Media{}, err
 	}
-	if err := l.config.Store.Save(ctx, &m); err != nil {
-		return Media{}, errors.Join(err, storage.Use(m.Disk).Delete(context.WithoutCancel(ctx), m.OriginalPath))
+	for _, move := range moves {
+		if err := storage.Use(move.disk).Copy(ctx, move.from, move.to); err != nil {
+			return undo(err)
+		}
+		copied = append(copied, move)
 	}
-	err = db.AfterCommit(ctx, func(ctx context.Context) error { return storage.Use(m.Disk).Delete(ctx, old) })
-	return m, err
+	if err := l.config.Store.Save(ctx, &renamed); err != nil {
+		return undo(err)
+	}
+	err = db.AfterCommit(ctx, func(ctx context.Context) error {
+		var errs []error
+		for _, move := range moves {
+			if err := storage.Use(move.disk).Delete(ctx, move.from); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				errs = append(errs, err)
+			}
+		}
+		return errors.Join(errs...)
+	})
+	return renamed, err
+}
+
+type fileMove struct{ disk, from, to string }
+
+// renamedFiles returns m with filename and the paths derived from it, and the files that move with it.
+func (l *Library) renamedFiles(ctx context.Context, m Media, filename string) (Media, []fileMove, error) {
+	renamed := m
+	renamed.FileName = filename
+	var err error
+	if renamed.OriginalPath, err = l.filePath(renamed, "", filename); err != nil {
+		return Media{}, nil, err
+	}
+	if renamed.OriginalPath == m.OriginalPath {
+		return Media{}, nil, fmt.Errorf("medialibrary: renamed file must have a distinct storage path")
+	}
+	moves := []fileMove{{m.Disk, m.OriginalPath, renamed.OriginalPath}}
+	derived := func(from, to string) error {
+		if from == to {
+			return nil
+		}
+		exists, err := storage.Use(m.ConversionsDisk).Exists(ctx, from)
+		if err == nil && exists {
+			moves = append(moves, fileMove{m.ConversionsDisk, from, to})
+		}
+		return err
+	}
+	renamed.GeneratedConversions = maps.Clone(m.GeneratedConversions)
+	for name, from := range m.GeneratedConversions {
+		if from == "" {
+			continue
+		}
+		to, err := l.conversionPath(renamed, name)
+		if err != nil {
+			return Media{}, nil, err
+		}
+		if err := derived(from, to); err != nil {
+			return Media{}, nil, err
+		}
+		renamed.GeneratedConversions[name] = to
+	}
+	renamed.ResponsiveImages = maps.Clone(m.ResponsiveImages)
+	for name, images := range m.ResponsiveImages {
+		moved := slices.Clone(images)
+		for i, image := range moved {
+			base := path.Base(image.Path)
+			at := strings.LastIndex(base, "___")
+			if at < 0 {
+				continue
+			}
+			to, err := l.filePath(renamed, "responsive-images", l.config.ResponsiveFileName(filename)+base[at:])
+			if err != nil {
+				return Media{}, nil, err
+			}
+			if err := derived(image.Path, to); err != nil {
+				return Media{}, nil, err
+			}
+			moved[i].Path = to
+		}
+		renamed.ResponsiveImages[name] = moved
+	}
+	return renamed, moves, nil
 }

@@ -46,7 +46,7 @@ func renameDisplayName(ctx context.Context, media medialibrary.Media) error {
 }
 ```
 
-Set `UsingName("new name")` or `UsingFileName("otherFileName.txt")` when adding a file. To rename an existing file on disk, use `Rename(ctx, media.ID, "newFileName.jpg")` rather than changing the field directly.
+Set `UsingName("new name")` or `UsingFileName("otherFileName.txt")` when adding a file. To rename an existing file on disk, use `Rename(ctx, media.ID, "newFileName.jpg")` rather than changing the field directly. It moves the original, its generated conversions and its responsive images to names derived from the new filename, and updates the stored paths.
 
 You can customize filename sanitization with `SanitizingFileName`. This replaces the default sanitizer, including its extension checks. Make sure your callback rejects unsafe filenames. Configure `DisallowedExtensions` or `AllowedExtensions` to change the default extension policy.
 

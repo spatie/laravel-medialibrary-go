@@ -53,3 +53,9 @@ Reload the media after its worker completes. Use `Srcset` if you render your own
 ### Generating responsive images for conversions
 
 Set `Conversion.Responsive = true` to generate responsive variants for a conversion. Pass its name to `ImageHTML` to render that conversion and its `srcset`.
+
+### Regenerating and renaming
+
+`GenerateResponsive(ctx, media.ID, "")` regenerates variants of the original. Pass a conversion name to regenerate its variants. After saving the new set, the library removes previously tracked variants that are no longer used. It keeps paths reused by the new set and leaves unrelated files alone.
+
+Use `Rename` to change a media filename. It moves responsive images of both the original and its conversions and updates their stored paths, including when using `PHPStore`. Reload the media before rendering its new URLs.

@@ -6,7 +6,7 @@ weight: 4
 Media Library can be installed as a Go module:
 
 ```sh
-go get github.com/spatie/laravel-medialibrary-go@v0.1.2
+go get github.com/spatie/laravel-medialibrary-go@v0.1.3
 ```
 
 Add the package to your application's `bootstrap/app.go`. Downloading the module alone does not activate it:
@@ -33,6 +33,19 @@ laravel migrate
 ```
 
 The package registers its `media` table migrations, including the v0.1.1 migration from JSON snapshots to native model columns. Laravel Go migrations are forward-only. If you use a [custom media model](advanced-usage/using-your-own-model.md), replace `Config.Store` and `Config.Migrations` together. Back up existing databases before upgrading.
+
+### Sharing a PHP media table
+
+To share an existing spatie/laravel-medialibrary table with PHP, select `PHPStore` and disable the Go table migrations before registering the package:
+
+```go
+medialibrary.New(func(cfg *medialibrary.Config) {
+    cfg.Store = medialibrary.NewPHPStore("media")
+    cfg.Migrations = nil
+})
+```
+
+PHP keeps owning the schema. Do not run the Go media table migrations against it. Match both applications' disks, paths, morph names and conversion definitions. Load shared media through the library methods rather than the owner's native `morph_many` relationship. See [coming from PHP](upgrading.md#coming-from-php) for the full setup and limitations.
 
 ## Configuring the package
 

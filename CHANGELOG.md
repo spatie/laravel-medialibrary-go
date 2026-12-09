@@ -2,6 +2,14 @@
 
 All notable changes will be documented here.
 
+## v0.1.3 - 2026-12-09
+
+- Add PHPStore for reading and writing media rows shared with PHP, preserving PHP's metadata representation and detecting stale Go writes.
+- Move generated conversions and responsive images when renaming media, with destination checks and cleanup if saving fails.
+- Remove replaced responsive variants after regeneration, including old filenames left by PHP-side renames, without deleting reused paths or unrelated files.
+- Cover PHP fixtures, separate disks, real PNG conversions, reloads, URLs, copy, move and deletion with regression tests.
+- Document shared PHP table setup, schema ownership, configuration requirements and limitations.
+
 ## v0.1.1 - 2026-12-03
 
 - Make Media a native Laravel Go model with polymorphic relationships and model-first attachment functions.

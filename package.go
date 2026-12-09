@@ -94,7 +94,11 @@ func (p *Package) Register(app *laravel.Registrar) error {
 			return fmt.Errorf("medialibrary: invalid profile %q", kind)
 		}
 	}
-	app.Services(&Library{config: cfg, connection: cfg.Connection})
+	library := &Library{config: cfg, connection: cfg.Connection}
+	if store, ok := cfg.Store.(interface{ bind(*Library) }); ok {
+		store.bind(library)
+	}
+	app.Services(library)
 	app.Migrations(cfg.Migrations...)
 	app.Jobs(cfg.ConversionJob.Prototype, cfg.ResponsiveJob.Prototype)
 	app.Commands(&maintenanceCommand{operation: "clear"}, &maintenanceCommand{operation: "clean"}, &maintenanceCommand{operation: "regenerate"})
