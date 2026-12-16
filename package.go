@@ -40,6 +40,10 @@ type Config struct {
 	Placeholder          func(context.Context, []byte, ImageInfo) (string, error)
 	ConversionJob        JobFactory
 	ResponsiveJob        JobFactory
+
+	// ResponsiveImageTemporaryURL signs a stored responsive image independently of URL.
+	// When nil, the library uses the storage disk and accepts no signing options.
+	ResponsiveImageTemporaryURL func(context.Context, Media, string, ResponsiveImage, time.Duration, map[string]string) (string, error)
 }
 
 type Package struct{ configure []func(*Config) }

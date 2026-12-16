@@ -3,13 +3,17 @@ package medialibrary_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	ml "github.com/spatie/laravel-medialibrary-go"
 	laravel "go.laravel.com"
@@ -230,5 +234,151 @@ func TestSrcsetDescribesPlaceholderLikePHP(t *testing.T) {
 	noError(t, err)
 	if !strings.HasSuffix(srcset, "photo___media_library_original_640_480.jpg 640w, data:image/svg+xml;base64,PHN2Zy8+ 32w") {
 		t.Fatalf("srcset %q", srcset)
+	}
+}
+
+func TestTemporaryResponsiveImagesUseTheirStoredDiskAndPaths(t *testing.T) {
+	for _, conversion := range []string{"", "thumb"} {
+		for _, conversionsDisk := range []string{"", "originals", "variants"} {
+			for _, lifetime := range []time.Duration{0, 30 * time.Minute} {
+				t.Run(fmt.Sprintf("%s/%s/%s", conversion, conversionsDisk, lifetime), func(t *testing.T) {
+					client := laraveltest.New(t, laravel.Options{
+						Packages: []laravel.Package{ml.New(func(cfg *ml.Config) {
+							cfg.TemporaryURLLifetime = 7 * time.Minute
+							cfg.URL = func(context.Context, ml.Media, string) (string, error) {
+								return "https://cdn.test/public.jpg", nil
+							}
+						})},
+						Configure: func(cfg *config.Config, _ *config.Env) {
+							cfg.Filesystems.Disks["originals"] = config.LocalDisk{Root: t.TempDir(), Mount: "/originals"}
+							cfg.Filesystems.Disks["variants"] = config.LocalDisk{Root: t.TempDir(), Mount: "/variants"}
+						},
+					})
+					now := time.Date(2030, 3, 4, 12, 0, 0, 0, time.UTC)
+					client.TravelTo(now)
+					ctx := client.Context()
+					l := ml.From(ctx)
+					m := ml.Media{Disk: "originals", ConversionsDisk: conversionsDisk,
+						ResponsiveImages: map[string][]ml.ResponsiveImage{conversion: {
+							{Path: "custom/42/responsive-images/tést photo_640.jpg", Width: 640, Height: 480},
+							{Path: "custom/42/responsive-images/small_237.jpg", Width: 237, Height: 178},
+						}},
+						Placeholders: map[string]string{conversion: "data:image/svg+xml;base64,PHN2Zy8+", "missing": "unused"},
+					}
+					storedDisk := conversionsDisk
+					if storedDisk == "" {
+						storedDisk = "originals"
+					}
+					for i, image := range m.ResponsiveImages[conversion] {
+						noError(t, storage.Use(storedDisk).Put(ctx, image.Path, []byte(fmt.Sprintf("variant %d", i))))
+					}
+					urls, err := l.ResponsiveImageTemporaryURLs(ctx, m, conversion, lifetime, nil)
+					noError(t, err)
+					if len(urls) != 2 {
+						t.Fatalf("URLs %v", urls)
+					}
+					wantLifetime := lifetime
+					if wantLifetime == 0 {
+						wantLifetime = 7 * time.Minute
+					}
+					for i, raw := range urls {
+						u, err := url.Parse(raw)
+						noError(t, err)
+						if u.Path != "/"+storedDisk+"/"+m.ResponsiveImages[conversion][i].Path || u.Query().Get("expires") != strconv.FormatInt(now.Add(wantLifetime).Unix(), 10) {
+							t.Fatalf("signed URL %q", raw)
+						}
+						client.Get(raw).AssertOK().AssertSee(fmt.Sprintf("variant %d", i))
+						client.Get(u.EscapedPath()).AssertNotFound()
+					}
+					want := urls[0] + " 640w, " + urls[1] + " 237w"
+					srcset, err := l.TemporarySrcset(ctx, m, conversion, lifetime, nil)
+					noError(t, err)
+					if srcset != want+", "+m.Placeholders[conversion]+" 32w" {
+						t.Fatalf("srcset %q", srcset)
+					}
+					delete(m.Placeholders, conversion)
+					srcset, err = l.TemporarySrcset(ctx, m, conversion, lifetime, nil)
+					noError(t, err)
+					if srcset != want {
+						t.Fatalf("srcset without placeholder %q", srcset)
+					}
+					empty, err := l.ResponsiveImageTemporaryURLs(ctx, m, "missing", lifetime, nil)
+					noError(t, err)
+					emptySrcset, err := l.TemporarySrcset(ctx, m, "missing", lifetime, nil)
+					noError(t, err)
+					if len(empty) != 0 || emptySrcset != "" {
+						t.Fatalf("missing conversion: %v, %q", empty, emptySrcset)
+					}
+					options := map[string]string{"ResponseContentType": "image/jpeg"}
+					_, err = l.ResponsiveImageTemporaryURLs(ctx, m, conversion, lifetime, options)
+					if !errors.Is(err, errors.ErrUnsupported) {
+						t.Fatalf("disk options error %v", err)
+					}
+					_, err = l.TemporarySrcset(ctx, m, conversion, lifetime, options)
+					if !errors.Is(err, errors.ErrUnsupported) {
+						t.Fatalf("srcset disk options error %v", err)
+					}
+					client.Travel(wantLifetime + time.Second).Get(urls[0]).AssertNotFound()
+				})
+			}
+		}
+	}
+}
+
+func TestTemporaryResponsiveImagesPreferCustomSigner(t *testing.T) {
+	for _, conversion := range []string{"", "thumb"} {
+		t.Run(conversion, func(t *testing.T) {
+			signingError := errors.New("signer unavailable")
+			client := application(t, func(cfg *ml.Config) {
+				cfg.TemporaryURLLifetime = 11 * time.Minute
+				if conversion != "" {
+					cfg.URL = func(context.Context, ml.Media, string) (string, error) {
+						return "https://cdn.test/public.jpg", nil
+					}
+				}
+				cfg.ResponsiveImageTemporaryURL = func(ctx context.Context, m ml.Media, conversion string, image ml.ResponsiveImage, lifetime time.Duration, options map[string]string) (string, error) {
+					if options["fail"] == image.Path {
+						return "", signingError
+					}
+					return fmt.Sprintf("https://cdn.test/%s/%s/%s?ttl=%d&type=%s", m.UUID, conversion, url.PathEscape(image.Path), int(lifetime.Seconds()), url.QueryEscape(options["ResponseContentType"])), ctx.Err()
+				}
+			})
+			ctx := client.Context()
+			l := ml.From(ctx)
+			m := ml.Media{UUID: "photo", Disk: "not-configured", ConversionsDisk: "also-not-configured",
+				ResponsiveImages: map[string][]ml.ResponsiveImage{conversion: {{Path: "custom/large.jpg", Width: 711}, {Path: "custom/small.jpg", Width: 319}}},
+				Placeholders:     map[string]string{conversion: "data:image/svg+xml;base64,PHN2Zy8+"},
+			}
+			options := map[string]string{"ResponseContentType": "image/jpeg"}
+			for _, lifetime := range []time.Duration{0, 30 * time.Minute} {
+				seconds := 1800
+				if lifetime == 0 {
+					seconds = 660
+				}
+				want := []string{
+					fmt.Sprintf("https://cdn.test/photo/%s/custom%%2Flarge.jpg?ttl=%d&type=image%%2Fjpeg", conversion, seconds),
+					fmt.Sprintf("https://cdn.test/photo/%s/custom%%2Fsmall.jpg?ttl=%d&type=image%%2Fjpeg", conversion, seconds),
+				}
+				urls, err := l.ResponsiveImageTemporaryURLs(ctx, m, conversion, lifetime, options)
+				noError(t, err)
+				if !reflect.DeepEqual(urls, want) {
+					t.Fatalf("URLs %v, want %v", urls, want)
+				}
+				srcset, err := l.TemporarySrcset(ctx, m, conversion, lifetime, options)
+				noError(t, err)
+				if srcset != want[0]+" 711w, "+want[1]+" 319w, "+m.Placeholders[conversion]+" 32w" {
+					t.Fatalf("custom srcset %q", srcset)
+				}
+			}
+			options["fail"] = "custom/small.jpg"
+			urls, err := l.ResponsiveImageTemporaryURLs(ctx, m, conversion, 0, options)
+			if !errors.Is(err, signingError) || urls != nil {
+				t.Fatalf("failed signing returned %v, %v", urls, err)
+			}
+			srcset, err := l.TemporarySrcset(ctx, m, conversion, 0, options)
+			if !errors.Is(err, signingError) || srcset != "" {
+				t.Fatalf("failed srcset returned %q, %v", srcset, err)
+			}
+		})
 	}
 }

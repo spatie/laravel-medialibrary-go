@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/mail"
 	"go.laravel.com/storage"
@@ -74,6 +76,53 @@ func (l *Library) Srcset(ctx context.Context, m Media, conversion string) (strin
 			return "", err
 		}
 		entries = append(entries, u+" "+strconv.Itoa(image.Width)+"w")
+	}
+	if placeholder := m.Placeholders[conversion]; placeholder != "" && len(entries) > 0 {
+		entries = append(entries, placeholder+" 32w")
+	}
+	return strings.Join(entries, ", "), nil
+}
+
+// ResponsiveImageTemporaryURLs signs each stored responsive image, in srcset order.
+// A zero lifetime uses Config.TemporaryURLLifetime. Options require a custom signer.
+func (l *Library) ResponsiveImageTemporaryURLs(ctx context.Context, m Media, conversion string, lifetime time.Duration, options map[string]string) ([]string, error) {
+	if lifetime == 0 {
+		lifetime = l.config.TemporaryURLLifetime
+	}
+	if l.config.ResponsiveImageTemporaryURL == nil && len(options) > 0 {
+		return nil, fmt.Errorf("medialibrary: responsive image signing options require Config.ResponsiveImageTemporaryURL: %w", errors.ErrUnsupported)
+	}
+	disk := m.ConversionsDisk
+	if disk == "" {
+		disk = m.Disk
+	}
+	urls := make([]string, 0, len(m.ResponsiveImages[conversion]))
+	for _, image := range m.ResponsiveImages[conversion] {
+		var u string
+		var err error
+		if l.config.ResponsiveImageTemporaryURL != nil {
+			u, err = l.config.ResponsiveImageTemporaryURL(ctx, m, conversion, image, lifetime, options)
+		} else {
+			u, err = storage.Use(disk).TemporaryURL(ctx, image.Path, lifetime)
+		}
+		if err != nil {
+			return nil, err
+		}
+		urls = append(urls, u)
+	}
+	return urls, nil
+}
+
+// TemporarySrcset signs responsive image URLs and includes the existing inline placeholder.
+// Public Srcset and ImageHTML rendering remain unchanged.
+func (l *Library) TemporarySrcset(ctx context.Context, m Media, conversion string, lifetime time.Duration, options map[string]string) (string, error) {
+	urls, err := l.ResponsiveImageTemporaryURLs(ctx, m, conversion, lifetime, options)
+	if err != nil {
+		return "", err
+	}
+	entries := make([]string, 0, len(urls)+1)
+	for i, u := range urls {
+		entries = append(entries, u+" "+strconv.Itoa(m.ResponsiveImages[conversion][i].Width)+"w")
 	}
 	if placeholder := m.Placeholders[conversion]; placeholder != "" && len(entries) > 0 {
 		entries = append(entries, placeholder+" 32w")
