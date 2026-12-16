@@ -76,6 +76,14 @@ Load attachments with `model.Load(ctx, &article, "media")` or eager load with `m
 
 `ImageHTML` renders the native `media-library::image` view. Override it at `resources/views/vendor/media-library/image.html`. See the [upgrade guide](docs/upgrading.md) for the v0.1.1 model and schema changes.
 
+For responsive images on a private disk, use `TemporarySrcset` to sign every responsive image URL, or `ResponsiveImageTemporaryURLs` if you only need the signed URLs:
+
+```go
+srcset, err := medialibrary.From(ctx).TemporarySrcset(ctx, media, "", 30*time.Minute, nil)
+```
+
+Pass a conversion name instead of `""` for its responsive images, and `0` for the configured default lifetime. These methods and `Config.ResponsiveImageTemporaryURL` are on `main` and have not been released yet. They are not included in v0.1.3. Signing options require a custom responsive-image signer because Laravel Go's disk API does not accept them. See [responsive images on a private disk](docs/responsive-images/getting-started-with-responsive-images.md#responsive-images-on-a-private-disk). Existing public URLs and automatic image rendering do not change.
+
 Register conversions and collections when installing the package:
 
 ```go

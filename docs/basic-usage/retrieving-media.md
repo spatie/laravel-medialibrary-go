@@ -33,6 +33,8 @@ func publicURL(ctx context.Context, media medialibrary.Media) (string, error) {
 
 `TemporaryURL` works with disks that support temporary URLs. Set `Config.VersionURLs` to `true` for cache-busting query strings based on the media's update time.
 
+For responsive images on a private disk, use [`TemporarySrcset`](../responsive-images/getting-started-with-responsive-images.md#responsive-images-on-a-private-disk), which signs every responsive image URL. This feature is on `main` and has not been released yet. It is not included in v0.1.3.
+
 Since grabbing the first or last item is so common, there are `First`, `FirstURL` and `Last` shortcuts on the library. Pass the result of `Last` to `URL` for its URL. `First` and `Last` return `fs.ErrNotExist` for an empty collection.
 
 ## Names and filenames
