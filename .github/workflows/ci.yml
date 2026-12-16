@@ -12,12 +12,21 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        laravel: [v0.1.0]
+        include:
+          - os: ubuntu-latest
+            laravel: v0.3.0
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.x'
           cache: false
+      - name: Select newer Laravel Go for compatibility
+        if: matrix.laravel != 'v0.1.0'
+        run: |
+          go get go.laravel.com@${{ matrix.laravel }}
+          go mod tidy
       - name: Install image tools on Linux
         if: runner.os == 'Linux'
         run: |
