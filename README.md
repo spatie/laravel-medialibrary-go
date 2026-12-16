@@ -103,7 +103,7 @@ func mediaPackage() *medialibrary.Package {
 
 Conversions are queued by default. Configure Laravel's queue and run a worker, or set `cfg.QueueConversions = false` for synchronous processing.
 
-On `main`, `CopyWithConversions` copies already-generated conversions and eligible responsive images instead of processing them again. This feature has not been released yet. Conversions match by name and output format, so both models must use equivalent definitions. Missing or uncopyable conversions fall back to generation. See [copying media together with its conversions](docs/advanced-usage/moving-media.md#copying-media-together-with-its-conversions) for disk rules, S3 behavior and differences from PHP.
+Since v0.1.4, `CopyWithConversions` copies already-generated conversions and eligible responsive images instead of processing them again. Conversions match by name and output format, so both models must use equivalent definitions. Missing or uncopyable conversions fall back to generation. See [copying media together with its conversions](docs/advanced-usage/moving-media.md#copying-media-together-with-its-conversions) for disk rules, S3 behavior and differences from PHP.
 
 Read the [documentation](https://spatie.be/docs/laravel-medialibrary-go/v1/introduction) for more examples.
 

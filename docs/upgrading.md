@@ -5,6 +5,13 @@ weight: 5
 
 The first Go release is `v0.1.0`. Later releases advance the patch version only, including deliberate breaking changes. Read the changelog and matching repository docs before upgrading.
 
+## Upgrading from v0.1.3 to v0.1.4
+
+This release requires Laravel Go v0.4.0. Follow the framework's [upgrade guide](https://github.com/laravel/go-framework/blob/v0.4.0/docs/upgrade.md) when upgrading an application. No Media Library database migration is needed.
+
+- Temporary responsive-image URLs are now available through `TemporarySrcset`, `ResponsiveImageTemporaryURLs` and `Config.ResponsiveImageTemporaryURL` for private disks and custom signers.
+- `CopyWithConversions` can copy generated conversions and eligible responsive images. Use equivalent conversion definitions on both models. Missing or uncopyable derivatives fall back to generation.
+
 ## Upgrading from v0.1.2 to v0.1.3
 
 No database migration is needed for applications using the native Go store.

@@ -35,7 +35,7 @@ Both methods accept optional callbacks to customize the file before saving. They
 
 ### Copying media together with its conversions
 
-`CopyWithConversions` is available on `main` and has not been released yet. The latest tagged release does not include this feature.
+`CopyWithConversions` is available in v0.1.4.
 
 The `Copy` method generates all conversions and requested responsive images of the copied media from scratch. When the model you copy to defines the same conversions as the original, you can use `CopyWithConversions` to copy the files that were already generated instead.
 
