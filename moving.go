@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"go.laravel.com/db"
 	"go.laravel.com/storage"
@@ -16,15 +17,133 @@ import (
 
 // Copy associates a fresh original with another owner, retaining metadata and regenerating its conversions.
 func (l *Library) Copy(ctx context.Context, id int64, owner Owner, collection, disk string, configure ...func(*FileAdder)) (Media, error) {
+	return l.copy(ctx, id, owner, collection, disk, false, configure...)
+}
+
+// CopyWithConversions copies matching generated derivatives and generates only those that cannot be copied.
+// Callers must define equivalent conversions. Only names and output formats are compared.
+func (l *Library) CopyWithConversions(ctx context.Context, id int64, owner Owner, collection, disk string, configure ...func(*FileAdder)) (Media, error) {
+	return l.copy(ctx, id, owner, collection, disk, true, configure...)
+}
+
+func (l *Library) copy(ctx context.Context, id int64, owner Owner, collection, disk string, conversions bool, configure ...func(*FileAdder)) (Media, error) {
 	m, err := l.Find(ctx, id)
 	if err != nil {
 		return Media{}, err
 	}
 	adder := l.AddMediaFromDisk(owner, m.OriginalPath, m.Disk).PreservingOriginal().UsingFileName(m.FileName).UsingName(m.Name).WithCustomProperties(m.CustomProperties).WithManipulations(m.Manipulations)
+	if conversions {
+		adder.copyConversionsFrom = &m
+	}
 	for _, change := range configure {
 		change(adder)
 	}
 	return adder.ToMediaCollection(ctx, collection, disk)
+}
+
+func (l *Library) copyConversions(ctx context.Context, source Media, m *Media, responsive bool) (err error) {
+	disk := source.ConversionsDisk
+	if disk == "" {
+		disk = source.Disk
+	}
+	if disk != m.ConversionsDisk {
+		return nil
+	}
+	type group struct {
+		name       string
+		conversion string
+		images     []ResponsiveImage
+		files      []fileMove
+	}
+	sourceConversions := l.conversions(source)
+	var groups []group
+	for _, c := range l.conversions(*m) {
+		from := source.GeneratedConversions[c.Name]
+		if !c.applies(m.CollectionName) || from == "" || !slices.ContainsFunc(sourceConversions, func(sc Conversion) bool { return sc.Name == c.Name }) {
+			continue
+		}
+		to, err := l.conversionPath(*m, c.Name)
+		if err != nil {
+			return err
+		}
+		if path.Ext(from) != path.Ext(to) {
+			continue
+		}
+		images, exists := source.ResponsiveImages[c.Name]
+		if c.Responsive && !exists {
+			continue
+		}
+		g := group{name: c.Name, conversion: to, files: []fileMove{{disk, from, to}}}
+		if c.Responsive {
+			g.images = slices.Clone(images)
+		}
+		groups = append(groups, g)
+	}
+	if images, exists := source.ResponsiveImages[""]; responsive && source.FileName == m.FileName && exists {
+		groups = append(groups, group{images: slices.Clone(images)})
+	}
+	var files []fileMove
+	for i := range groups {
+		g := &groups[i]
+		for j, image := range g.images {
+			to, err := l.filePath(*m, "responsive-images", path.Base(image.Path))
+			if err != nil {
+				return err
+			}
+			g.files = append(g.files, fileMove{disk, image.Path, to})
+			g.images[j].Path = to
+		}
+		files = append(files, g.files...)
+	}
+	defer func() {
+		if err == nil {
+			return
+		}
+		for _, file := range files {
+			if file.from != file.to {
+				err = errors.Join(err, storage.Use(disk).Delete(context.WithoutCancel(ctx), file.to))
+			}
+		}
+	}()
+	failed := make([]bool, len(files))
+	var workers sync.WaitGroup
+	for worker := 0; worker < min(25, len(files)); worker++ {
+		workers.Go(func() {
+			for i := worker; i < len(files); i += 25 {
+				file := files[i]
+				failed[i] = storage.Use(file.disk).Copy(ctx, file.from, file.to) != nil
+			}
+		})
+	}
+	workers.Wait()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	offset := 0
+	for _, g := range groups {
+		ok := !slices.Contains(failed[offset:offset+len(g.files)], true)
+		offset += len(g.files)
+		if !ok {
+			for _, file := range g.files {
+				if file.from != file.to {
+					if err := storage.Use(disk).Delete(ctx, file.to); err != nil && !errors.Is(err, fs.ErrNotExist) {
+						return err
+					}
+				}
+			}
+			continue
+		}
+		if g.conversion != "" {
+			m.GeneratedConversions[g.name] = g.conversion
+		}
+		if g.images != nil {
+			m.ResponsiveImages[g.name] = g.images
+			if placeholder := source.Placeholders[g.name]; placeholder != "" {
+				m.Placeholders[g.name] = placeholder
+			}
+		}
+	}
+	return l.config.Store.Save(ctx, m)
 }
 
 // Move copies successfully before deleting the old association. The new media ID may differ.
