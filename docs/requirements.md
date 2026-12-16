@@ -3,7 +3,7 @@ title: Requirements
 weight: 5
 ---
 
-Media Library requires Go 1.27 and the official Laravel Go module `go.laravel.com v0.1.0`. Register a supported database driver and configure the disks used for originals and derivatives.
+Media Library requires Go 1.27 and the official Laravel Go module `go.laravel.com v0.4.0`. Register a supported database driver and configure the disks used for originals and derivatives.
 
 Storing and retrieving arbitrary files does not require an image binary. The default image processor uses `spatie/image-go` and requires ImageMagick 7's `magick` executable. Supported codecs depend on the ImageMagick build and its security policy.
 

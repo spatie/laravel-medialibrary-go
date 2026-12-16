@@ -17,7 +17,7 @@ The callback returns the complete URL, including any version query string you wa
 
 ## Signing responsive image URLs
 
-`Config.ResponsiveImageTemporaryURL`, `ResponsiveImageTemporaryURLs` and `TemporarySrcset` are available on `main` and have not been released yet. They are not included in v0.1.3.
+`Config.ResponsiveImageTemporaryURL`, `ResponsiveImageTemporaryURLs` and `TemporarySrcset` are available in v0.1.4.
 
 To sign responsive image URLs through a custom controller or CDN, set `Config.ResponsiveImageTemporaryURL`. The callback receives the media, conversion name, responsive image with its stored disk-relative path, resolved lifetime and signing options. It returns the complete signed URL:
 

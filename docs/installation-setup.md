@@ -6,7 +6,7 @@ weight: 4
 Media Library can be installed as a Go module:
 
 ```sh
-go get github.com/spatie/laravel-medialibrary-go@v0.1.3
+go get github.com/spatie/laravel-medialibrary-go@v0.1.4
 ```
 
 Add the package to your application's `bootstrap/app.go`. Downloading the module alone does not activate it:

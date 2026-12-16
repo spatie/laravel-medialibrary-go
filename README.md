@@ -18,10 +18,10 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Go 1.27 and `go.laravel.com v0.1.0`:
+Requires Go 1.27 and `go.laravel.com v0.4.0`:
 
 ```sh
-go get github.com/spatie/laravel-medialibrary-go@v0.1.2
+go get github.com/spatie/laravel-medialibrary-go@v0.1.4
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
@@ -82,7 +82,7 @@ For responsive images on a private disk, use `TemporarySrcset` to sign every res
 srcset, err := medialibrary.From(ctx).TemporarySrcset(ctx, media, "", 30*time.Minute, nil)
 ```
 
-Pass a conversion name instead of `""` for its responsive images, and `0` for the configured default lifetime. These methods and `Config.ResponsiveImageTemporaryURL` are on `main` and have not been released yet. They are not included in v0.1.3. Signing options require a custom responsive-image signer because Laravel Go's disk API does not accept them. See [responsive images on a private disk](docs/responsive-images/getting-started-with-responsive-images.md#responsive-images-on-a-private-disk). Existing public URLs and automatic image rendering do not change.
+Pass a conversion name instead of `""` for its responsive images, and `0` for the configured default lifetime. These methods and `Config.ResponsiveImageTemporaryURL` are available in v0.1.4. Signing options require a custom responsive-image signer because Laravel Go's disk API does not accept them. See [responsive images on a private disk](docs/responsive-images/getting-started-with-responsive-images.md#responsive-images-on-a-private-disk). Existing public URLs and automatic image rendering do not change.
 
 Register conversions and collections when installing the package:
 

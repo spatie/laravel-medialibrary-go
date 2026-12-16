@@ -56,7 +56,7 @@ Set `Conversion.Responsive = true` to generate responsive variants for a convers
 
 ### Responsive images on a private disk
 
-`TemporarySrcset`, `ResponsiveImageTemporaryURLs` and the custom responsive-image signer are available on `main` and have not been released yet. They are not included in v0.1.3.
+`TemporarySrcset`, `ResponsiveImageTemporaryURLs` and the custom responsive-image signer are available in v0.1.4.
 
 The `srcset` rendered above uses public URLs. If your media lives on a private disk, such as a private S3 bucket, those URLs won't load. Use `TemporarySrcset` instead, which signs every responsive image URL:
 
