@@ -26,20 +26,21 @@ import (
 
 // FileAdder is a single-use pending association. I/O starts at ToMediaCollection.
 type FileAdder struct {
-	library         *Library
-	owner           Owner
-	filename        string
-	name            string
-	open            func(context.Context) (io.ReadCloser, error)
-	remove          func(context.Context) error
-	preserve        bool
-	properties      map[string]any
-	manipulations   map[string][]Manipulation
-	conversionsDisk string
-	responsive      bool
-	order           *int64
-	sanitize        func(string) (string, error)
-	err             error
+	library             *Library
+	owner               Owner
+	filename            string
+	name                string
+	open                func(context.Context) (io.ReadCloser, error)
+	remove              func(context.Context) error
+	preserve            bool
+	properties          map[string]any
+	manipulations       map[string][]Manipulation
+	conversionsDisk     string
+	responsive          bool
+	copyConversionsFrom *Media
+	order               *int64
+	sanitize            func(string) (string, error)
+	err                 error
 }
 
 func (l *Library) AddMedia(owner Owner, filename string) *FileAdder {
@@ -236,13 +237,29 @@ func (a *FileAdder) ToMediaCollection(ctx context.Context, collection string, di
 			return m, err
 		}
 	}
+	responsive := a.responsive || c.Responsive
+	if a.copyConversionsFrom != nil {
+		if err := l.copyConversions(ctx, *a.copyConversionsFrom, &m, responsive); err != nil {
+			return m, err
+		}
+	}
 	if err := event.Dispatch(ctx, MediaAdded{m}); err != nil {
 		return m, err
 	}
-	if err := l.Regenerate(ctx, m.ID, nil, false, false); err != nil {
-		return m, err
+	var missing []string
+	if a.copyConversionsFrom != nil {
+		for _, conversion := range l.conversions(m) {
+			if conversion.applies(m.CollectionName) && !m.HasGeneratedConversion(conversion.Name) {
+				missing = append(missing, conversion.Name)
+			}
+		}
 	}
-	if a.responsive || c.Responsive {
+	if a.copyConversionsFrom == nil || len(missing) > 0 {
+		if err := l.Regenerate(ctx, m.ID, missing, false, false); err != nil {
+			return m, err
+		}
+	}
+	if responsive && len(m.ResponsiveImages[""]) == 0 {
 		if err := l.dispatch(ctx, m.ID, nil, false, true, true); err != nil {
 			return m, err
 		}
