@@ -3,10 +3,14 @@ title: Base installation
 weight: 4
 ---
 
+## Upgrading to v0.1.6
+
+Upgrade Laravel Go to v0.7.0 with this package. Apply the [v0.6 and v0.7 migration steps](https://github.com/laravel/go-framework/blob/v0.7.0/docs/upgrade.md) in order. Check inferred table and resource parameter names, custom commands and jobs, and decimal comparisons before deploying. The built-in media model explicitly uses the `media` table, so the new inflection rules do not rename it. No Media Library database migration is required.
+
 Media Library can be installed as a Go module:
 
 ```sh
-go get github.com/spatie/laravel-medialibrary-go@v0.1.5
+go get github.com/spatie/laravel-medialibrary-go@v0.1.6
 ```
 
 Add the package to your application's `bootstrap/app.go`. Downloading the module alone does not activate it:

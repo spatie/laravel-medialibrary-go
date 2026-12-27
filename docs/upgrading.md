@@ -5,6 +5,10 @@ weight: 5
 
 The first Go release is `v0.1.0`. Later releases advance the patch version only, including deliberate breaking changes. Read the changelog and matching repository docs before upgrading.
 
+## Upgrading from v0.1.5 to v0.1.6
+
+This release requires Laravel Go v0.7.0. Apply the [v0.6 and v0.7 migration steps](https://github.com/laravel/go-framework/blob/v0.7.0/docs/upgrade.md) in order. The built-in media model explicitly uses the `media` table, so the new inflection rules do not rename it. Review inferred names on application models and resource routes, optional command and job methods, and decimal comparisons. No Media Library database migration is needed.
+
 ## Upgrading from v0.1.4 to v0.1.5
 
 This release requires Laravel Go v0.5.0. Follow the framework's [v0.5 upgrade guide](https://github.com/laravel/go-framework/blob/v0.5.0/docs/upgrade.md#v0-5-0), including the context argument on mailables and notifications. Lost database connections now trigger one query retry outside transactions, including writes. Protect application writes that must not repeat with a unique index or equivalent idempotency protection. No Media Library database migration is needed.
